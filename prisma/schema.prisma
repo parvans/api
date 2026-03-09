@@ -1,0 +1,210 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  //output   = "../src/generated/prisma" 
+  // use default folder (node_modules/.prisma/client)
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHiPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+
+}
+
+// CREATE DATABASE SCHEMAS
+
+// User
+
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  password String
+  firstName String?
+  lastName String?
+  role Role @default(USER)
+  refreshToken String?
+
+
+  //relations
+  orders Order[]
+  carts Cart[]
+  payments Payment[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email]) 
+  @@map("users") // name of the table
+}
+
+model Product {
+  id String @id @default(uuid())
+  name String
+  description String?
+  price Decimal @db.Decimal(10, 2)
+  stock Int @default(0)
+  sku String @unique // sku = stock keeping unit
+  imageUrl String?
+  isActive Boolean @default(true)
+
+  // relations
+  orderItems OrderItem[]
+  cartItems CartItem[]
+
+  categoryId String
+  category Category @relation(fields: [categoryId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sku])
+  @@index([categoryId])
+  @@index([isActive])
+  @@map("products")
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+  quantity Int
+  price Decimal @db.Decimal(10, 2)
+  prductId String
+  product Product @relation(fields: [prductId], references: [id])
+
+  orderId String
+  orders Order @relation(fields: [orderId],references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([prductId])
+  @@map("order_items")
+}
+
+model CartItem {
+  id String @id @default(uuid())
+  quantity Int @default(1)
+  prductId String
+  product Product @relation(fields: [prductId], references: [id])
+
+  cardId String
+  cart Cart @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cardId, prductId])
+  @@index([cardId])
+  @@index([prductId])
+  @@map("cart_items")
+}   
+
+model Category {
+  id String @id @default(uuid())
+  name String
+  description String?
+  slug String @unique
+  imageUrl String?
+  isActive Boolean @default(true)
+
+  products Product[]
+
+
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("categories")
+}
+
+model Order {
+  id String @id @default(uuid())
+  orderNumber String @unique @default(cuid())
+  status OrderStatus
+  totalAmount Decimal @db.Decimal(10, 2)
+
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  cartId String?
+  cart Cart? @relation(fields: [cartId], references: [id])
+
+  shippingAddress String?
+
+  orderItems OrderItem[]
+  payments Payment?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([orderNumber])
+  @@index([status])
+  @@map("orders") // name of the table
+}
+
+model Cart {
+  id String @id @default(uuid())
+
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  orders Order[]
+  checkedOut Boolean @default(false)
+
+  cardItems CartItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Payment {
+  id String @id @default(uuid())
+  amount Decimal @db.Decimal(10, 2)
+  status PaymentStatus @default(PENDING)
+  currency String @default("usd")
+  paymentMethod String?
+  transactionId String?
+
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  orderId String @unique
+  orders Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([transactionId])
+  @@map("payments")
+}
+
+
